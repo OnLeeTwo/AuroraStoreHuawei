@@ -22,6 +22,7 @@ import androidx.work.WorkInfo.Companion.STOP_REASON_USER
 import androidx.work.WorkerParameters
 import com.aurora.extensions.TAG
 import com.aurora.extensions.copyTo
+import com.aurora.extensions.isGetItemsRejection
 import com.aurora.extensions.isOAndAbove
 import com.aurora.extensions.isPAndAbove
 import com.aurora.extensions.isQAndAbove
@@ -558,16 +559,17 @@ class DownloadWorker @AssistedInject constructor(
         return try {
             resolveWith(noAuthPlayClient)
         } catch (exception: PlayException) {
-            when (exception) {
-                is PlayException.RequiresAccount,
-                is PlayException.AppNotPurchased,
-                is PlayException.Unauthorized -> {
-                    Log.i(TAG, "Account-less delivery refused $packageName, using the account")
-                    deliveryClient = playClient
-                    resolveWith(playClient)
-                }
-                else -> throw exception
-            }
+            // The account-less endpoint is signed with X-PS-RH like getItems, and Play rejects
+            // both the same way ("DF-DFERH-01", HTTP 400 or 500); the account's own delivery
+            // endpoint still answers, so that rejection gets the same fallback.
+            val refused = exception is PlayException.RequiresAccount ||
+                exception is PlayException.AppNotPurchased ||
+                exception is PlayException.Unauthorized ||
+                exception.isGetItemsRejection()
+            if (!refused) throw exception
+            Log.i(TAG, "Account-less delivery refused $packageName, using the account", exception)
+            deliveryClient = playClient
+            resolveWith(playClient)
         }
     }
 

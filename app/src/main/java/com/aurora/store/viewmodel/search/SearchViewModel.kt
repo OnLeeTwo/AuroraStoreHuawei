@@ -14,6 +14,7 @@ import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import androidx.paging.filter
 import com.aurora.extensions.TAG
+import com.aurora.extensions.detailsWithFallback
 import com.aurora.extensions.requiresGMS
 import com.aurora.gplayapi.PlayClient
 import com.aurora.gplayapi.PlayException
@@ -105,7 +106,7 @@ class SearchViewModel @Inject constructor(
     private suspend fun appForPackageName(query: String): App? {
         if (!PACKAGE_NAME.matches(query)) return null
         return try {
-            playClient.apps.details(query)
+            playClient.apps.detailsWithFallback(query)
         } catch (exception: PlayException.Unauthorized) {
             throw exception
         } catch (exception: Exception) {

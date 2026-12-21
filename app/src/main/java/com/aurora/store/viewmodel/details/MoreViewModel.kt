@@ -10,6 +10,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aurora.extensions.TAG
+import com.aurora.extensions.detailsWithFallback
 import com.aurora.gplayapi.PlayClient
 import com.aurora.gplayapi.PlayException
 import com.aurora.gplayapi.model.App
@@ -45,7 +46,7 @@ class MoreViewModel @AssistedInject constructor(
     private fun fetchDependencies() {
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                _dependentApps.value = playClient.apps.details(dependencies)
+                _dependentApps.value = playClient.apps.detailsWithFallback(dependencies)
             } catch (exception: PlayException.Unauthorized) {
                 Log.w(TAG, "Dependencies fetch returned ${exception.code}, redirecting to Splash")
                 AuroraApp.events.send(AuthEvent.SessionExpired())

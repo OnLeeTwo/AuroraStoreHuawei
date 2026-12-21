@@ -16,6 +16,7 @@ import androidx.work.WorkerParameters
 import com.aurora.Constants
 import com.aurora.extensions.TAG
 import com.aurora.extensions.canWriteObbs
+import com.aurora.extensions.detailsWithFallback
 import com.aurora.extensions.isGrapheneOS
 import com.aurora.extensions.isHyperOS
 import com.aurora.extensions.isIgnoringBatteryOptimizations
@@ -271,7 +272,7 @@ class UpdateWorker @AssistedInject constructor(
                 emptySet()
             }
 
-            val updates = playClient.apps.details(
+            val updates = playClient.apps.detailsWithFallback(
                 filteredPackages,
                 installed = installedApps(filteredPackages)
             )

@@ -10,10 +10,15 @@ import android.content.Context
 import android.util.Log
 import com.aurora.Constants
 import com.aurora.extensions.TAG
+import com.aurora.extensions.isGetItemsRejection
+import com.aurora.gplayapi.PlayClient
+import com.aurora.gplayapi.PlayException
 import com.aurora.gplayapi.android.AndroidLogger
 import com.aurora.gplayapi.device.DeviceProfile
 import com.aurora.gplayapi.net.HttpEngine
 import com.aurora.gplayapi.session.AuthenticatedSession
+import com.aurora.gplayapi.session.PlaySession
+import com.aurora.gplayapi.session.PlaySessions
 import com.aurora.gplayapi.session.SessionFactory
 import com.aurora.gplayapi.session.TokenType
 import com.aurora.store.AuroraApp
@@ -194,7 +199,38 @@ class AuthProvider @Inject constructor(
     suspend fun isSavedAuthDataValid(): Boolean {
         val session = authData ?: return false
         if (!matchesActiveSpoof(session.device, session.locale)) return false
-        return sessionFactory.validate(session)
+        return validateSession(session)
+    }
+
+    /**
+     * [SessionFactory.validate] probes with `/fdfe/getItems`. When Play rejects that request
+     * itself (HTTP 4xx or 5xx, e.g. "DF-DFERH-01"; see [isGetItemsRejection]) the probe
+     * says nothing about the token, so the session is probed again with `/fdfe/details`,
+     * which reads the same account token: a dead token still fails there as
+     * [PlayException.Unauthorized] and gets refreshed, while a good one is kept instead of
+     * failing the whole sign-in.
+     *
+     * @throws IOException when Play can't be reached
+     */
+    private suspend fun validateSession(session: AuthenticatedSession): Boolean = try {
+        sessionFactory.validate(session)
+    } catch (exception: PlayException) {
+        if (!exception.isGetItemsRejection()) throw exception
+        Log.w(TAG, "getItems probe rejected, probing /fdfe/details", exception)
+        try {
+            val probeSessions = object : PlaySessions {
+                override suspend fun session(): PlaySession = session
+            }
+
+            @Suppress("DEPRECATION")
+            val app = PlayClient(httpEngine, probeSessions, AndroidLogger)
+                .apps.fdfeDetails(SESSION_PROBE_PACKAGE)
+            app.packageName == SESSION_PROBE_PACKAGE && app.displayName.isNotEmpty()
+        } catch (_: PlayException.Unauthorized) {
+            false
+        } catch (_: PlayException.NotFound) {
+            false
+        }
     }
 
     /**
@@ -316,7 +352,7 @@ class AuthProvider @Inject constructor(
     suspend fun sessionFor(accountId: String): AuthenticatedSession {
         val stored = getAuthData(accountId)
             ?.takeIf { matchesActiveSpoof(it.device, it.locale) }
-        if (stored != null && sessionFactory.validate(stored)) return stored
+        if (stored != null && validateSession(stored)) return stored
 
         return refresh(accountId).getOrElse { error ->
             throw IllegalStateException(
@@ -518,5 +554,6 @@ class AuthProvider @Inject constructor(
 
     companion object {
         const val SESSION_REJECTION_WINDOW_MS = 60_000L
+        private const val SESSION_PROBE_PACKAGE = "com.google.android.apps.maps"
     }
 }

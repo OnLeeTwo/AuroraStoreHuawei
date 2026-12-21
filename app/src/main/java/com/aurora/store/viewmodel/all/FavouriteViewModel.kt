@@ -14,6 +14,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import com.aurora.extensions.TAG
+import com.aurora.extensions.detailsWithFallback
 import com.aurora.gplayapi.PlayClient
 import com.aurora.gplayapi.session.Capability
 import com.aurora.store.AuroraApp
@@ -151,7 +152,7 @@ class FavouriteViewModel @Inject constructor(
             try {
                 val packageNames = favouriteDao.favourites().first().map { it.packageName }
                 val canDownload = playClient.supports(Capability.DOWNLOAD)
-                val installable = playClient.apps.details(packageNames).filter { app ->
+                val installable = playClient.apps.detailsWithFallback(packageNames).filter { app ->
                     val needsInstall = !PackageUtil.isInstalled(context, app.packageName) ||
                         PackageUtil.isUpdatable(context, app.packageName, app.versionCode)
                     val acquirable = app.isFree || canDownload

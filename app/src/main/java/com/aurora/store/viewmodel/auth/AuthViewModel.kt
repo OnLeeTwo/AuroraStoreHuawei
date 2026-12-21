@@ -243,6 +243,7 @@ class AuthViewModel @Inject constructor(
                 }
             }
         } catch (exception: Exception) {
+            Log.e(TAG, "Failed to restore saved session", exception)
             val error = when (exception) {
                 is UnknownHostException -> context.getString(R.string.title_no_network)
                 is IOException -> context.getString(R.string.server_unreachable)

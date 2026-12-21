@@ -13,6 +13,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aurora.Constants
 import com.aurora.extensions.TAG
+import com.aurora.extensions.detailsWithFallback
 import com.aurora.extensions.requiresGMS
 import com.aurora.extensions.toast
 import com.aurora.gplayapi.PlayClient
@@ -235,7 +236,7 @@ class AppDetailsViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 _testingProgramSubscribed.value = null
-                _app.value = playClient.apps.details(packageName).copy(
+                _app.value = playClient.apps.detailsWithFallback(packageName).copy(
                     isInstalled = PackageUtil.isInstalled(context, packageName)
                 )
                 val existingDownload = downloadHelper.getDownload(packageName)

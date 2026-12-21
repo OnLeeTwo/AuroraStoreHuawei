@@ -13,6 +13,7 @@ import android.content.pm.PackageInstaller.EXTRA_UNARCHIVE_PACKAGE_NAME
 import android.util.Log
 import androidx.core.content.getSystemService
 import com.aurora.extensions.TAG
+import com.aurora.extensions.detailsWithFallback
 import com.aurora.extensions.isVAndAbove
 import com.aurora.gplayapi.PlayClient
 import com.aurora.store.AuroraApp
@@ -53,7 +54,7 @@ class UnarchivePackageReceiver : BroadcastReceiver() {
                     return@launch
                 }
 
-                val app = playClient.apps.details(packageName)
+                val app = playClient.apps.detailsWithFallback(packageName)
                 downloadHelper.enqueueApp(app)
             }
         }
